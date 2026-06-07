@@ -1,0 +1,165 @@
+{% extends 'courses/base.html' %}
+
+{% block title %}Панель администратора{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2><i class="fas fa-crown me-2"></i>Панель администратора</h2>
+                    <span class="text-muted">Администратор: Admin</span>
+                </div>
+                
+                <!-- Фильтрация -->
+                <div class="card mb-4 bg-light">
+                    <div class="card-body">
+                        <h5 class="mb-3"><i class="fas fa-filter me-2"></i>Фильтрация заявок</h5>
+                        <form method="get" class="row g-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Статус</label>
+                                <select name="status" class="form-select">
+                                    <option value="">Все статусы</option>
+                                    {% for value, label in status_choices %}
+                                        <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>
+                                            {{ label }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Курс</label>
+                                <select name="course" class="form-select">
+                                    <option value="">Все курсы</option>
+                                    {% for course in courses %}
+                                        <option value="{{ course.name }}" {% if course_filter == course.name %}selected{% endif %}>
+                                            {{ course.get_name_display }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-4 d-flex align-items-end">
+                                <button type="submit" class="btn btn-primary me-2">
+                                    <i class="fas fa-search me-1"></i>Применить
+                                </button>
+                                <a href="{% url 'admin_panel' %}" class="btn btn-outline-secondary">
+                                    <i class="fas fa-undo me-1"></i>Сбросить
+                                </a>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                
+                <!-- Таблица заявок -->
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Пользователь</th>
+                                <th>Контактные данные</th>
+                                <th>Курс</th>
+                                <th>Дата начала</th>
+                                <th>Оплата</th>
+                                <th>Статус</th>
+                                <th>Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for app in applications %}
+                            <tr>
+                                <td class="align-middle">#{{ app.id }}</td>
+                                <td class="align-middle">
+                                    <strong>{{ app.user.fio }}</strong><br>
+                                    <small class="text-muted">{{ app.user.username }}</small>
+                                </td>
+                                <td class="align-middle">
+                                    <small>
+                                        <i class="fas fa-phone"></i> {{ app.user.phone }}<br>
+                                        <i class="fas fa-envelope"></i> {{ app.user.email }}
+                                    </small>
+                                </td>
+                                <td class="align-middle">{{ app.course.get_name_display }}</td>
+                                <td class="align-middle">{{ app.start_date|date:"d.m.Y" }}</td>
+                                <td class="align-middle">
+                                    {% if app.payment_method == 'cash' %}
+                                        <span class="badge bg-info">Наличными</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">Перевод</span>
+                                    {% endif %}
+                                </td>
+                                <td class="align-middle">
+                                    <span class="status-badge status-{{ app.status }}">
+                                        {{ app.get_status_display }}
+                                    </span>
+                                </td>
+                                <td class="align-middle">
+                                    <form method="post" class="d-flex gap-2">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="application_id" value="{{ app.id }}">
+                                        <select name="status" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                                            <option value="new" {% if app.status == 'new' %}selected{% endif %}>Новая</option>
+                                            <option value="in_progress" {% if app.status == 'in_progress' %}selected{% endif %}>Идет обучение</option>
+                                            <option value="completed" {% if app.status == 'completed' %}selected{% endif %}>Обучение завершено</option>
+                                        </select>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="8" class="text-center py-5">
+                                    <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                                    <p class="text-muted">Нет заявок для отображения</p>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- Пагинация -->
+                {% if applications.has_other_pages %}
+                <nav aria-label="Page navigation" class="mt-4">
+                    <ul class="pagination justify-content-center">
+                        {% if applications.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page=1{% if status_filter %}&status={{ status_filter }}{% endif %}{% if course_filter %}&course={{ course_filter }}{% endif %}">
+                                    <i class="fas fa-angle-double-left"></i>
+                                </a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ applications.previous_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if course_filter %}&course={{ course_filter }}{% endif %}">
+                                    <i class="fas fa-angle-left"></i>
+                                </a>
+                            </li>
+                        {% endif %}
+                        
+                        <li class="page-item active">
+                            <span class="page-link">{{ applications.number }} / {{ applications.paginator.num_pages }}</span>
+                        </li>
+                        
+                        {% if applications.has_next %}
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ applications.next_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if course_filter %}&course={{ course_filter }}{% endif %}">
+                                    <i class="fas fa-angle-right"></i>
+                                </a>
+                            </li>
+                            <li class="page-item">
+                                <a class="page-link" href="?page={{ applications.paginator.num_pages }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if course_filter %}&course={{ course_filter }}{% endif %}">
+                                    <i class="fas fa-angle-double-right"></i>
+                                </a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+                {% endif %}
+                
+                <div class="text-muted small mt-3">
+                    Всего заявок: {{ applications.paginator.count }}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
